@@ -1,0 +1,37 @@
+# Android/Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+
+# Signing material
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+# Packaged outputs
+*.apk
+*.aab
+*.ap_
+
+# Proprietary or locally obtained firmware
+app/src/main/assets/*.bin
+!app/src/main/assets/DIS_WMDLB25FKA0960_v601_blueEncrypt.bin
+!app/src/main/assets/DIS_WMDLB25FKA0960_v601_time_voltage_v1_blueEncrypt.bin
+!app/src/main/assets/DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v1_blueEncrypt.bin
+!app/src/main/assets/TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin
+!app/src/main/assets/TFT_Z019CYX25E8C8297_v341_custom_eye_blueEncrypt.bin
+firmware/
+
+# Runtime and diagnostics
+captures/
+*.log
+hs_err_pid*
+replay_pid*
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
