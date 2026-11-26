@@ -1,7 +1,8 @@
 # 九号调试
 
-面向 Mz MIX 2024 组合仪表的 Android BLE 工具，包含 Encryption2 认证、DIS/TFT
+面向九号电动仪表调试的 Android BLE 工具，包含 Encryption2 认证、DIS/TFT
 IAP 写入、固件回滚和常用诊断功能。
+支持车型：MzMix2024
 
 > 本仓库包含应用源码和界面实际引用的推荐 DIS/TFT 固件。实验开机图、
 > 全屏动画和未引用的固件包不在仓库内。
