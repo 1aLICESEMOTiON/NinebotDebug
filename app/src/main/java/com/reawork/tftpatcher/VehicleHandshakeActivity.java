@@ -63,6 +63,10 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             "DIS_WMDLB25FKA0960_v601_blueEncrypt.bin";
     private static final String DIS_STOCK_SHA256 =
             "7b1fe3e991e46bd17ae0f5bfd817efcaa00b94a4c895b58752c1e3742321e6f5";
+    private static final String DIS_SPEED_ASSET =
+            "DIS_WMDLB25FKA0960_v601_speed.bin";
+    private static final String DIS_SPEED_SHA256 =
+            "896707acff852ba2c8902ad6c9b424690130e72b3b2f5094ea0f0b3939b99973";
     private static final String DIS_UNLOCK_VOLTAGE_V1_ASSET =
             "DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v1_blueEncrypt.bin";
     private static final String DIS_UNLOCK_VOLTAGE_V1_SHA256 =
@@ -105,6 +109,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private MaterialAutoCompleteTextView firmwareDropdown;
     private PopupWindow firmwarePopup;
     private Button disStockButton;
+    private Button disSpeedButton;
     private Button disUnlockVoltageButton;
     private Button disStockVoltageButton;
     private Button tftCustomButton;
@@ -308,9 +313,17 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         selectorParams.bottomMargin = dp(10);
         root.addView(firmwareSelector, selectorParams);
 
+        disSpeedButton = createActionButton(
+                "MZMIX2024 仅写入速度解锁固件",
+                true
+        );
+        disSpeedButton.setEnabled(false);
+        disSpeedButton.setOnClickListener(view -> confirmDisSpeedOta());
+        addAction(root, disSpeedButton, 10);
+
         disUnlockVoltageButton = createActionButton(
                 "MZMIX2024 写入显示解锁 + 未测试固件",
-                true
+                false
         );
         disUnlockVoltageButton.setEnabled(false);
         disUnlockVoltageButton.setOnClickListener(view -> confirmDisVoltageOta(false));
@@ -1082,6 +1095,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         switch (value) {
             case "7b1fe3e991e46bd17ae0f5bfd817efcaa00b94a4c895b58752c1e3742321e6f5":
                 return "DIS 原厂 v601";
+            case "896707acff852ba2c8902ad6c9b424690130e72b3b2f5094ea0f0b3939b99973":
+                return "DIS 速度解锁固件";
             case "406b2d3bc67ca73159d2308975d3db827d80671427859fbf133c3147034d803a":
                 return "DIS 原厂 + 时间电压 V1";
             case "aa3f4c55aab061a9b5f76fc685369572c4e5a19d352325501c93997c66763260":
@@ -1180,6 +1195,37 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 .show();
     }
 
+    private void confirmDisSpeedOta() {
+        if (!client.isAuthenticated()) {
+            status("车辆尚未完成 Encryption2 认证。");
+            return;
+        }
+        if (otaInProgress) {
+            status("已有固件操作正在执行。");
+            return;
+        }
+        String message = "目标：DIS 板 0x01\n\n"
+                + "此固件只解除仪表速度显示上限，"
+                + "不包含时间电压、灯条或其他显示修改。\n\n"
+                + "写入期间保持车辆上电，不要锁车或断开蓝牙。";
+        new AlertDialog.Builder(this)
+                .setTitle("确认写入速度解锁固件")
+                .setMessage(message)
+                .setPositiveButton(
+                        "继续",
+                        (dialog, which) -> showFinalFirmwareConfirmation(
+                                "DIS 板 0x01",
+                                () -> loadAndStartDisOta(
+                                        DIS_SPEED_ASSET,
+                                        DIS_SPEED_SHA256,
+                                        "DIS 速度解锁固件"
+                                )
+                        )
+                )
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void confirmDisVoltageOta(boolean stock) {
         if (!client.isAuthenticated()) {
             status("车辆尚未完成 Encryption2 认证。");
@@ -1225,7 +1271,17 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             status(error.getMessage());
             return;
         }
-        String kind = "DIS 固件";
+        String kind = voltage ? "DIS 时间电压固件" : "DIS 原厂固件";
+        loadAndStartDisOta(asset, expectedSha256, kind);
+    }
+
+    private void loadAndStartDisOta(
+            String asset,
+            String expectedSha256,
+            String kind
+    ) {
+        otaInProgress = true;
+        updateConnectionUi(true);
         status("正在读取并校验内置 DIS " + kind + " 固件…");
         reportView.append("\n\n[DIS OTA] loading " + kind);
         new Thread(() -> {
@@ -1761,6 +1817,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         disStockButton.setEnabled(
                 connected && client.isAuthenticated() && !otaInProgress && !lightCommandInProgress
         );
+        disSpeedButton.setEnabled(
+                connected && client.isAuthenticated() && !otaInProgress && !lightCommandInProgress
+        );
         disUnlockVoltageButton.setEnabled(
                 connected && client.isAuthenticated() && !otaInProgress && !lightCommandInProgress
         );
@@ -1798,6 +1857,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             pairButton.setEnabled(false);
             cachedLoginButton.setEnabled(false);
             disStockButton.setEnabled(false);
+            disSpeedButton.setEnabled(false);
             disUnlockVoltageButton.setEnabled(false);
             disStockVoltageButton.setEnabled(false);
             tftCustomButton.setEnabled(false);
