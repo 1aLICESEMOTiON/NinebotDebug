@@ -57,19 +57,28 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private static final int REQUEST_PERMISSIONS = 2001;
     private static final int REQUEST_PICK_DIS_FIRMWARE = 2002;
     private static final int REQUEST_PICK_TFT_FIRMWARE = 2003;
-    private static final String FIRMWARE_MZMIX = "MZMIX";
+    private static final String FIRMWARE_MZMIX_V1 = "MZMIX V1";
+    private static final String FIRMWARE_MZMIX_V2 = "MZMIX V2";
     private static final String DIS_STOCK_ASSET =
             "DIS_WMDLB25FKA0960_v601_blueEncrypt.bin";
     private static final String DIS_STOCK_SHA256 =
             "7b1fe3e991e46bd17ae0f5bfd817efcaa00b94a4c895b58752c1e3742321e6f5";
-    private static final String DIS_UNLOCK_VOLTAGE_ASSET =
+    private static final String DIS_UNLOCK_VOLTAGE_V1_ASSET =
             "DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v1_blueEncrypt.bin";
-    private static final String DIS_UNLOCK_VOLTAGE_SHA256 =
+    private static final String DIS_UNLOCK_VOLTAGE_V1_SHA256 =
             "aa3f4c55aab061a9b5f76fc685369572c4e5a19d352325501c93997c66763260";
-    private static final String DIS_STOCK_VOLTAGE_ASSET =
+    private static final String DIS_UNLOCK_VOLTAGE_V2_ASSET =
+            "DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v2_index33_blueEncrypt.bin";
+    private static final String DIS_UNLOCK_VOLTAGE_V2_SHA256 =
+            "eefcb3c7a4a13f295e041a79b0ff09ac0cc434e37a0f8db7102446c5ae1c74dc";
+    private static final String DIS_STOCK_VOLTAGE_V1_ASSET =
             "DIS_WMDLB25FKA0960_v601_time_voltage_v1_blueEncrypt.bin";
-    private static final String DIS_STOCK_VOLTAGE_SHA256 =
+    private static final String DIS_STOCK_VOLTAGE_V1_SHA256 =
             "406b2d3bc67ca73159d2308975d3db827d80671427859fbf133c3147034d803a";
+    private static final String DIS_STOCK_VOLTAGE_V2_ASSET =
+            "DIS_WMDLB25FKA0960_v601_time_voltage_v2_index33_blueEncrypt.bin";
+    private static final String DIS_STOCK_VOLTAGE_V2_SHA256 =
+            "9374be930b5c176270a3c2e0001a9fbfe8b1ac5095c890a1db170822beaf23e5";
     private static final int DIS_ENCRYPTED_SIZE = 385024;
     private static final String TFT_CUSTOM_ASSET =
             "TFT_Z019CYX25E8C8297_v341_custom_eye_blueEncrypt.bin";
@@ -121,7 +130,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private String selectedTftFirmwareName = "";
     private String selectedDisFirmwareSha256 = "";
     private String selectedTftFirmwareSha256 = "";
-    private String selectedFirmware = FIRMWARE_MZMIX;
+    private String selectedFirmware = FIRMWARE_MZMIX_V2;
     private VehicleBleClient.Identity currentIdentity;
 
     @Override
@@ -300,14 +309,14 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         root.addView(firmwareSelector, selectorParams);
 
         disUnlockVoltageButton = createActionButton(
-                "写入显示解锁 + 时间电压固件",
+                "写入显示解锁 + 时间电压 V2",
                 true
         );
         disUnlockVoltageButton.setEnabled(false);
         disUnlockVoltageButton.setOnClickListener(view -> confirmDisVoltageOta(false));
         addAction(root, disUnlockVoltageButton, 10);
 
-        disStockVoltageButton = createActionButton("写入原厂 + 时间电压固件", false);
+        disStockVoltageButton = createActionButton("写入原厂 + 时间电压 V2", false);
         disStockVoltageButton.setEnabled(false);
         disStockVoltageButton.setOnClickListener(view -> confirmDisVoltageOta(true));
         addAction(root, disStockVoltageButton, 6);
@@ -529,7 +538,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         dropdown.setTextSize(15);
         dropdown.setTypeface(Typeface.DEFAULT_BOLD);
         dropdown.setThreshold(Integer.MAX_VALUE);
-        dropdown.setText(FIRMWARE_MZMIX, false);
+        dropdown.setText(FIRMWARE_MZMIX_V2, false);
         dropdown.setOnClickListener(view -> showFirmwarePopup());
         dropdown.setOnFocusChangeListener((view, hasFocus) -> {
             if (hasFocus) {
@@ -568,7 +577,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         heading.setPadding(dp(10), dp(4), dp(10), dp(7));
         content.addView(heading);
 
-        String[] profiles = {FIRMWARE_MZMIX};
+        String[] profiles = {FIRMWARE_MZMIX_V1, FIRMWARE_MZMIX_V2};
         for (String profile : profiles) {
             boolean selected = profile.equals(selectedFirmware);
             LinearLayout item = new LinearLayout(this);
@@ -670,12 +679,24 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     }
 
     private void updateFirmwareSelector() {
+        boolean v2 = FIRMWARE_MZMIX_V2.equals(selectedFirmware);
+        String version = v2 ? "V2" : "V1";
         if (firmwareSelector != null) {
             firmwareSelector.setEnabled(!otaInProgress);
         }
         if (firmwareDropdown != null) {
             firmwareDropdown.setText(selectedFirmware, false);
             firmwareDropdown.setEnabled(!otaInProgress);
+        }
+        if (disUnlockVoltageButton != null) {
+            disUnlockVoltageButton.setText(
+                    "写入显示解锁 + 时间电压 " + version
+            );
+        }
+        if (disStockVoltageButton != null) {
+            disStockVoltageButton.setText(
+                    "写入原厂 + 时间电压 " + version
+            );
         }
         if (reportView != null) {
             reportView.append("\n\nFIRMWARE PROFILE: " + selectedFirmware);
@@ -684,31 +705,50 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     }
 
     private String stockAssetForSelection() {
-        if (FIRMWARE_MZMIX.equals(selectedFirmware)) {
+        if (isMzMixProfile()) {
             return DIS_STOCK_ASSET;
         }
         throw new IllegalStateException("不支持的固件型号：" + selectedFirmware);
     }
 
     private String stockSha256ForSelection() {
-        if (FIRMWARE_MZMIX.equals(selectedFirmware)) {
+        if (isMzMixProfile()) {
             return DIS_STOCK_SHA256;
         }
         throw new IllegalStateException("不支持的固件型号：" + selectedFirmware);
     }
 
     private String voltageAssetForSelection(boolean stock) {
-        if (FIRMWARE_MZMIX.equals(selectedFirmware)) {
-            return stock ? DIS_STOCK_VOLTAGE_ASSET : DIS_UNLOCK_VOLTAGE_ASSET;
+        if (FIRMWARE_MZMIX_V1.equals(selectedFirmware)) {
+            return stock
+                    ? DIS_STOCK_VOLTAGE_V1_ASSET
+                    : DIS_UNLOCK_VOLTAGE_V1_ASSET;
+        }
+        if (FIRMWARE_MZMIX_V2.equals(selectedFirmware)) {
+            return stock
+                    ? DIS_STOCK_VOLTAGE_V2_ASSET
+                    : DIS_UNLOCK_VOLTAGE_V2_ASSET;
         }
         throw new IllegalStateException("不支持的固件型号：" + selectedFirmware);
     }
 
     private String voltageSha256ForSelection(boolean stock) {
-        if (FIRMWARE_MZMIX.equals(selectedFirmware)) {
-            return stock ? DIS_STOCK_VOLTAGE_SHA256 : DIS_UNLOCK_VOLTAGE_SHA256;
+        if (FIRMWARE_MZMIX_V1.equals(selectedFirmware)) {
+            return stock
+                    ? DIS_STOCK_VOLTAGE_V1_SHA256
+                    : DIS_UNLOCK_VOLTAGE_V1_SHA256;
+        }
+        if (FIRMWARE_MZMIX_V2.equals(selectedFirmware)) {
+            return stock
+                    ? DIS_STOCK_VOLTAGE_V2_SHA256
+                    : DIS_UNLOCK_VOLTAGE_V2_SHA256;
         }
         throw new IllegalStateException("不支持的固件型号：" + selectedFirmware);
+    }
+
+    private boolean isMzMixProfile() {
+        return FIRMWARE_MZMIX_V1.equals(selectedFirmware)
+                || FIRMWARE_MZMIX_V2.equals(selectedFirmware);
     }
 
     private void startScan() {
@@ -1040,9 +1080,13 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             case "7b1fe3e991e46bd17ae0f5bfd817efcaa00b94a4c895b58752c1e3742321e6f5":
                 return "DIS 原厂 v601";
             case "406b2d3bc67ca73159d2308975d3db827d80671427859fbf133c3147034d803a":
-                return "DIS 原厂 + 时间电压";
+                return "DIS 原厂 + 时间电压 V1";
             case "aa3f4c55aab061a9b5f76fc685369572c4e5a19d352325501c93997c66763260":
-                return "DIS 显示解锁 + 时间电压";
+                return "DIS 显示解锁 + 时间电压 V1";
+            case "9374be930b5c176270a3c2e0001a9fbfe8b1ac5095c890a1db170822beaf23e5":
+                return "DIS 原厂 + 时间电压 V2";
+            case "eefcb3c7a4a13f295e041a79b0ff09ac0cc434e37a0f8db7102446c5ae1c74dc":
+                return "DIS 显示解锁 + 时间电压 V2";
             default:
                 return null;
         }

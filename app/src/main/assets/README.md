@@ -9,9 +9,26 @@ confirming that the model, board target and hash are correct.
 ```text
 DIS_WMDLB25FKA0960_v601_blueEncrypt.bin
 DIS_WMDLB25FKA0960_v601_time_voltage_v1_blueEncrypt.bin
+DIS_WMDLB25FKA0960_v601_time_voltage_v2_index33_blueEncrypt.bin
 DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v1_blueEncrypt.bin
+DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v2_index33_blueEncrypt.bin
 TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin
 TFT_Z019CYX25E8C8297_v341_custom_eye_blueEncrypt.bin
+```
+
+Time-voltage variants:
+
+```text
+V1: DIS property 0xB1
+V2: DIS property 0x33, matching the protector-board voltage
+```
+
+```text
+9374BE930B5C176270A3C2E0001A9FBFE8B1AC5095C890A1DB170822BEAF23E5
+  DIS_WMDLB25FKA0960_v601_time_voltage_v2_index33_blueEncrypt.bin
+
+EEFCB3C7A4A13F295E041A79B0FF09AC0CC434E37A0F8DB7102446C5AE1C74DC
+  DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v2_index33_blueEncrypt.bin
 ```
 
 The SHA-256 constants used by the application are defined in
