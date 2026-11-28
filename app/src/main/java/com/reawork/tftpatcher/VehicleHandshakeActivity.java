@@ -57,8 +57,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private static final int REQUEST_PERMISSIONS = 2001;
     private static final int REQUEST_PICK_DIS_FIRMWARE = 2002;
     private static final int REQUEST_PICK_TFT_FIRMWARE = 2003;
-    private static final String FIRMWARE_MZMIX_V1 = "MZMIX V1";
-    private static final String FIRMWARE_MZMIX_V2 = "MZMIX V2";
+    private static final String FIRMWARE_MZMIX_V1 = "MZMIX2024";
+    private static final String FIRMWARE_MZMIX_V2 = "未测试固件";
     private static final String DIS_STOCK_ASSET =
             "DIS_WMDLB25FKA0960_v601_blueEncrypt.bin";
     private static final String DIS_STOCK_SHA256 =
@@ -309,14 +309,17 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         root.addView(firmwareSelector, selectorParams);
 
         disUnlockVoltageButton = createActionButton(
-                "写入显示解锁 + 时间电压 V2",
+                "MZMIX2024 写入显示解锁 + 未测试固件",
                 true
         );
         disUnlockVoltageButton.setEnabled(false);
         disUnlockVoltageButton.setOnClickListener(view -> confirmDisVoltageOta(false));
         addAction(root, disUnlockVoltageButton, 10);
 
-        disStockVoltageButton = createActionButton("写入原厂 + 时间电压 V2", false);
+        disStockVoltageButton = createActionButton(
+                "MZMIX2024 写入原厂 + 未测试固件",
+                false
+        );
         disStockVoltageButton.setEnabled(false);
         disStockVoltageButton.setOnClickListener(view -> confirmDisVoltageOta(true));
         addAction(root, disStockVoltageButton, 6);
@@ -680,7 +683,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
 
     private void updateFirmwareSelector() {
         boolean v2 = FIRMWARE_MZMIX_V2.equals(selectedFirmware);
-        String version = v2 ? "V2" : "V1";
+        String profile = v2 ? "未测试固件" : "时间电压 V1";
         if (firmwareSelector != null) {
             firmwareSelector.setEnabled(!otaInProgress);
         }
@@ -690,12 +693,12 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         }
         if (disUnlockVoltageButton != null) {
             disUnlockVoltageButton.setText(
-                    "写入显示解锁 + 时间电压 " + version
+                    "MZMIX2024 写入显示解锁 + " + profile
             );
         }
         if (disStockVoltageButton != null) {
             disStockVoltageButton.setText(
-                    "写入原厂 + 时间电压 " + version
+                    "MZMIX2024 写入原厂 + " + profile
             );
         }
         if (reportView != null) {
