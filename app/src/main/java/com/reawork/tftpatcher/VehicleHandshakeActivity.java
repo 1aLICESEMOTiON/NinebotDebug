@@ -30,10 +30,12 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -119,7 +121,20 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private Button selectTftFirmwareButton;
     private Button writeSelectedTftButton;
     private Button disconnectButton;
-    private TextView statusView;
+    private TextView statusDotView;
+    private TextView deviceNameView;
+    private TextView deviceMetaView;
+    private TextView connectionPillView;
+    private TextView operationStateView;
+    private TextView operationModelView;
+    private TextView progressFileNameView;
+    private TextView progressPercentView;
+    private TextView progressDetailView;
+    private TextView navHomeView;
+    private TextView navOperationView;
+    private LinearLayout progressGroup;
+    private ProgressBar progressBar;
+    private CheckBox autoRestartCheck;
     private TextView reportView;
     private TextView customFirmwareInfo;
     private boolean scanning;
@@ -147,7 +162,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         adapter = manager == null ? null : manager.getAdapter();
         keyStore = new PairingKeyStore(this);
         client = new VehicleBleClient(this, this);
-        ScrollView content = createContentView();
+        View content = createContentView();
         content.setAlpha(0f);
         setContentView(content);
         content.animate()
@@ -157,13 +172,17 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 .start();
     }
 
-    private ScrollView createContentView() {
+    private View createContentView() {
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackgroundColor(Color.rgb(5, 6, 9));
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(Color.rgb(5, 6, 9));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(18), dp(20), dp(28));
+        root.setPadding(dp(20), dp(20), dp(20), dp(32));
         GradientDrawable backdrop = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{
@@ -175,135 +194,351 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         root.setBackground(backdrop);
         scroll.addView(root);
 
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.HORIZONTAL);
-        hero.setGravity(Gravity.CENTER_VERTICAL);
-        hero.setPadding(dp(16), dp(16), dp(16), dp(16));
-        hero.setBackground(createCardBackground(
-                Color.rgb(18, 20, 26),
-                Color.rgb(48, 49, 59),
-                24
-        ));
-        root.addView(hero, new LinearLayout.LayoutParams(
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.app_icon_eye);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(82), dp(82));
-        iconParams.rightMargin = dp(16);
-        hero.addView(icon, iconParams);
-
-        LinearLayout heroText = new LinearLayout(this);
-        heroText.setOrientation(LinearLayout.VERTICAL);
-        hero.addView(heroText, new LinearLayout.LayoutParams(
+        LinearLayout headerText = new LinearLayout(this);
+        headerText.setOrientation(LinearLayout.VERTICAL);
+        header.addView(headerText, new LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f
         ));
 
-        TextView eyebrow = new TextView(this);
-        eyebrow.setText("恶世科技");
-        eyebrow.setTextColor(Color.rgb(238, 75, 88));
-        eyebrow.setTextSize(10);
-        eyebrow.setTypeface(Typeface.DEFAULT_BOLD);
-        eyebrow.setLetterSpacing(0.18f);
-        heroText.addView(eyebrow);
-
         TextView title = new TextView(this);
-        title.setText("九号调试");
+        title.setText("操作");
         title.setTextColor(Color.rgb(245, 247, 250));
-        title.setTextSize(23);
+        title.setTextSize(29);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, dp(4), 0, dp(3));
-        heroText.addView(title);
+        headerText.addView(title);
 
-        root.addView(createSectionLabel("设备状态"));
+        TextView subtitle = new TextView(this);
+        subtitle.setText("完成握手后可操作仪表");
+        subtitle.setTextColor(Color.rgb(132, 142, 158));
+        subtitle.setTextSize(14);
+        subtitle.setPadding(0, dp(4), 0, 0);
+        headerText.addView(subtitle);
+
+        TextView menuButton = createHeaderIconButton("☰");
+        menuButton.setOnClickListener(view -> showQuickMenuDialog(scroll));
+        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(
+                dp(46),
+                dp(46)
+        );
+        menuParams.leftMargin = dp(12);
+        header.addView(menuButton, menuParams);
+
+        LinearLayout deviceCard = new LinearLayout(this);
+        deviceCard.setOrientation(LinearLayout.HORIZONTAL);
+        deviceCard.setGravity(Gravity.CENTER_VERTICAL);
+        deviceCard.setPadding(dp(18), dp(18), dp(18), dp(18));
+        deviceCard.setBackground(createCardBackground(
+                Color.rgb(18, 20, 26),
+                Color.rgb(48, 49, 59),
+                26
+        ));
+        LinearLayout.LayoutParams deviceCardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        deviceCardParams.topMargin = dp(22);
+        root.addView(deviceCard, deviceCardParams);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.app_icon_eye);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setPadding(dp(10), dp(10), dp(10), dp(10));
+        icon.setBackground(createCardBackground(
+                Color.rgb(31, 20, 24),
+                Color.rgb(82, 45, 53),
+                18
+        ));
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
+                dp(64),
+                dp(64)
+        );
+        iconParams.rightMargin = dp(15);
+        deviceCard.addView(icon, iconParams);
+
+        LinearLayout deviceText = new LinearLayout(this);
+        deviceText.setOrientation(LinearLayout.VERTICAL);
+        deviceCard.addView(deviceText, new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+        ));
+
+        TextView currentDeviceLabel = new TextView(this);
+        currentDeviceLabel.setText("当前设备");
+        currentDeviceLabel.setTextColor(Color.rgb(132, 142, 158));
+        currentDeviceLabel.setTextSize(12);
+        deviceText.addView(currentDeviceLabel);
+
+        deviceNameView = new TextView(this);
+        deviceNameView.setText("等待选择车辆");
+        deviceNameView.setTextColor(Color.rgb(245, 247, 250));
+        deviceNameView.setTextSize(20);
+        deviceNameView.setTypeface(Typeface.DEFAULT_BOLD);
+        deviceNameView.setPadding(0, dp(4), 0, dp(3));
+        deviceText.addView(deviceNameView);
+
+        deviceMetaView = new TextView(this);
+        deviceMetaView.setText("扫描后显示车辆信息");
+        deviceMetaView.setTextColor(Color.rgb(132, 142, 158));
+        deviceMetaView.setTextSize(12);
+        deviceText.addView(deviceMetaView);
+
+        connectionPillView = new TextView(this);
+        connectionPillView.setText("未连接");
+        connectionPillView.setTextSize(12);
+        connectionPillView.setTypeface(Typeface.DEFAULT_BOLD);
+        connectionPillView.setGravity(Gravity.CENTER);
+        connectionPillView.setPadding(dp(12), dp(7), dp(12), dp(7));
+        LinearLayout.LayoutParams pillParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        pillParams.leftMargin = dp(10);
+        deviceCard.addView(connectionPillView, pillParams);
+        renderConnectionPill(false, false);
 
         LinearLayout statusCard = new LinearLayout(this);
         statusCard.setOrientation(LinearLayout.VERTICAL);
-        statusCard.setPadding(dp(16), dp(15), dp(16), dp(15));
+        statusCard.setPadding(dp(18), dp(17), dp(18), dp(17));
         statusCard.setBackground(createCardBackground(
                 Color.rgb(13, 16, 22),
                 Color.rgb(39, 43, 54),
-                20
+                22
         ));
-        root.addView(statusCard, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
+        );
+        statusParams.topMargin = dp(16);
+        root.addView(statusCard, statusParams);
 
         LinearLayout statusLine = new LinearLayout(this);
         statusLine.setOrientation(LinearLayout.HORIZONTAL);
-        statusLine.setGravity(Gravity.TOP);
+        statusLine.setGravity(Gravity.CENTER_VERTICAL);
         statusCard.addView(statusLine, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        TextView statusDot = new TextView(this);
-        statusDot.setText("●");
-        statusDot.setTextColor(Color.rgb(238, 75, 88));
-        statusDot.setTextSize(12);
+        statusDotView = new TextView(this);
+        statusDotView.setText("●");
+        statusDotView.setTextColor(Color.rgb(91, 99, 114));
+        statusDotView.setTextSize(12);
         LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         );
         dotParams.rightMargin = dp(9);
-        statusLine.addView(statusDot, dotParams);
+        statusLine.addView(statusDotView, dotParams);
 
-        statusView = new TextView(this);
-        statusView.setText("准备连接车辆");
-        statusView.setTextColor(Color.rgb(232, 237, 243));
-        statusView.setTextSize(15);
-        statusView.setTypeface(Typeface.DEFAULT_BOLD);
-        statusLine.addView(statusView, new LinearLayout.LayoutParams(
+        operationStateView = new TextView(this);
+        operationStateView.setText("等待连接车辆");
+        operationStateView.setTextColor(Color.rgb(232, 237, 243));
+        operationStateView.setTextSize(13);
+        operationStateView.setTypeface(Typeface.DEFAULT_BOLD);
+        statusLine.addView(operationStateView, new LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f
         ));
 
-        TextView statusMeta = new TextView(this);
-        statusMeta.setText("目标部件：DIS 仪表控制器 + TFT 彩屏");
-        statusMeta.setTextColor(Color.rgb(132, 142, 158));
-        statusMeta.setTextSize(11);
-        statusMeta.setPadding(dp(21), dp(8), 0, 0);
-        statusCard.addView(statusMeta);
+        autoRestartCheck = new CheckBox(this);
+        autoRestartCheck.setText("完成后自动重启");
+        autoRestartCheck.setTextColor(Color.rgb(160, 169, 184));
+        autoRestartCheck.setTextSize(12);
+        autoRestartCheck.setChecked(true);
+        autoRestartCheck.setClickable(false);
+        autoRestartCheck.setFocusable(false);
+        autoRestartCheck.setButtonTintList(new ColorStateList(
+                new int[][]{new int[]{}},
+                new int[]{Color.rgb(238, 75, 88)}
+        ));
+        statusLine.addView(autoRestartCheck);
 
-        root.addView(createSectionLabel("连接与认证"));
+        progressGroup = new LinearLayout(this);
+        progressGroup.setOrientation(LinearLayout.VERTICAL);
+        progressGroup.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progressGroupParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        progressGroupParams.topMargin = dp(15);
+        statusCard.addView(progressGroup, progressGroupParams);
+
+        LinearLayout progressHeader = new LinearLayout(this);
+        progressHeader.setOrientation(LinearLayout.HORIZONTAL);
+        progressHeader.setGravity(Gravity.CENTER_VERTICAL);
+        progressGroup.addView(progressHeader, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        progressFileNameView = new TextView(this);
+        progressFileNameView.setText("firmware.bin");
+        progressFileNameView.setTextColor(Color.rgb(198, 206, 218));
+        progressFileNameView.setTextSize(12);
+        progressHeader.addView(progressFileNameView, new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+        ));
+
+        progressPercentView = new TextView(this);
+        progressPercentView.setText("0%");
+        progressPercentView.setTextColor(Color.rgb(238, 75, 88));
+        progressPercentView.setTextSize(12);
+        progressPercentView.setTypeface(Typeface.DEFAULT_BOLD);
+        progressHeader.addView(progressPercentView);
+
+        progressBar = new ProgressBar(
+                this,
+                null,
+                android.R.attr.progressBarStyleHorizontal
+        );
+        progressBar.setMax(100);
+        progressBar.setProgress(0);
+        progressBar.setProgressTintList(
+                ColorStateList.valueOf(Color.rgb(238, 75, 88))
+        );
+        progressBar.setProgressBackgroundTintList(
+                ColorStateList.valueOf(Color.rgb(48, 52, 63))
+        );
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(6)
+        );
+        barParams.topMargin = dp(9);
+        progressGroup.addView(progressBar, barParams);
+
+        progressDetailView = new TextView(this);
+        progressDetailView.setText("准备写入");
+        progressDetailView.setTextColor(Color.rgb(122, 132, 148));
+        progressDetailView.setTextSize(11);
+        progressDetailView.setPadding(0, dp(8), 0, 0);
+        progressGroup.addView(progressDetailView);
+
+        View settingsAnchor = createSectionLabel("连接与认证");
+        root.addView(settingsAnchor);
+
+        LinearLayout connectionCard = new LinearLayout(this);
+        connectionCard.setOrientation(LinearLayout.VERTICAL);
+        connectionCard.setPadding(dp(12), dp(12), dp(12), dp(12));
+        connectionCard.setBackground(createCardBackground(
+                Color.rgb(13, 16, 22),
+                Color.rgb(39, 43, 54),
+                22
+        ));
+        root.addView(connectionCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
         scanButton = createActionButton("扫描附近车辆", false);
+        scanButton.setTextSize(13);
         scanButton.setOnClickListener(view -> startScan());
-        addAction(root, scanButton, 10);
 
-        unfilteredScanButton = createActionButton("无过滤扫描（显示全部 BLE）", false);
+        unfilteredScanButton = createActionButton("无过滤扫描", false);
+        unfilteredScanButton.setTextSize(13);
         unfilteredScanButton.setOnClickListener(view -> startUnfilteredScan());
-        addAction(root, unfilteredScanButton, 10);
+        addTwoColumnActions(
+                connectionCard,
+                scanButton,
+                unfilteredScanButton,
+                8
+        );
+
+        pairButton = createActionButton("临时配对认证", false);
+        pairButton.setTextSize(13);
+        pairButton.setEnabled(false);
+        pairButton.setOnClickListener(view -> confirmPairing());
+
+        cachedLoginButton = createActionButton("缓存密钥认证", false);
+        cachedLoginButton.setTextSize(13);
+        cachedLoginButton.setEnabled(false);
+        cachedLoginButton.setOnClickListener(view -> executeCachedLogin());
+        addTwoColumnActions(
+                connectionCard,
+                pairButton,
+                cachedLoginButton,
+                8
+        );
 
         TextView scanNote = new TextView(this);
         scanNote.setText(
-                "无过滤扫描会显示所有 BLE 广播，包括 NBNavi、未知名称和设备服务信息；"
-                        + "不会自动连接，请人工选择。"
+                "无过滤扫描会显示全部 BLE 广播；不会自动连接，请人工选择。"
         );
         scanNote.setTextColor(Color.rgb(122, 132, 148));
         scanNote.setTextSize(11);
         scanNote.setLineSpacing(dp(2), 1f);
-        scanNote.setPadding(dp(4), 0, 0, dp(4));
-        root.addView(scanNote);
+        scanNote.setPadding(dp(6), dp(4), dp(6), 0);
+        connectionCard.addView(scanNote);
 
-        pairButton = createActionButton("临时配对并完成认证", false);
-        pairButton.setEnabled(false);
-        pairButton.setOnClickListener(view -> confirmPairing());
-        addAction(root, pairButton, 0);
+        View operationAnchor = createSectionLabel("操作列表");
+        root.addView(operationAnchor);
 
-        cachedLoginButton = createActionButton("使用本机缓存密钥认证（免按键）", false);
-        cachedLoginButton.setEnabled(false);
-        cachedLoginButton.setOnClickListener(view -> executeCachedLogin());
-        addAction(root, cachedLoginButton, 10);
+        LinearLayout operationCard = new LinearLayout(this);
+        operationCard.setOrientation(LinearLayout.VERTICAL);
+        operationCard.setPadding(dp(8), dp(8), dp(8), dp(8));
+        operationCard.setBackground(createCardBackground(
+                Color.rgb(16, 18, 24),
+                Color.rgb(43, 47, 58),
+                24
+        ));
+        root.addView(operationCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
-        root.addView(createSectionLabel("推荐 DIS 固件"));
+        operationModelView = new TextView(this);
+        operationModelView.setText(
+                "当前固件方案 · " + FIRMWARE_MZMIX_V2
+                        + "\n以下操作用于恢复所选型号的原厂固件"
+        );
+        operationModelView.setTextColor(Color.rgb(145, 154, 169));
+        operationModelView.setTextSize(12);
+        operationModelView.setLineSpacing(dp(3), 1f);
+        operationModelView.setPadding(dp(16), dp(12), dp(16), dp(8));
+        operationCard.addView(operationModelView);
+
+        disStockButton = createOperationButton(
+                "DIS · 仪表控制器\n恢复原厂仪表固件"
+        );
+        disStockButton.setEnabled(false);
+        disStockButton.setOnClickListener(view -> confirmDisStockOta());
+        addOperation(operationCard, disStockButton, 8);
+
+        tftStockButton = createOperationButton(
+                "TFT · 彩屏仪表\n恢复原厂固件 · v341",
+                R.drawable.ic_display_tile
+        );
+        tftStockButton.setEnabled(false);
+        tftStockButton.setOnClickListener(view -> confirmTftOta(true));
+        addOperation(operationCard, tftStockButton, 0);
+
+        root.addView(createSectionLabel("固件列表"));
+
+        LinearLayout advancedCard = new LinearLayout(this);
+        advancedCard.setOrientation(LinearLayout.VERTICAL);
+        advancedCard.setPadding(dp(12), dp(12), dp(12), dp(12));
+        advancedCard.setBackground(createCardBackground(
+                Color.rgb(13, 16, 22),
+                Color.rgb(39, 43, 54),
+                22
+        ));
+        root.addView(advancedCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
         firmwareSelector = createFirmwareDropdown();
         LinearLayout.LayoutParams selectorParams = new LinearLayout.LayoutParams(
@@ -311,78 +546,79 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 ViewGroup.LayoutParams.WRAP_CONTENT
         );
         selectorParams.bottomMargin = dp(10);
-        root.addView(firmwareSelector, selectorParams);
+        advancedCard.addView(firmwareSelector, selectorParams);
 
-        disSpeedButton = createActionButton(
-                "MZMIX2024 仅写入速度解锁固件",
-                true
+        disSpeedButton = createOperationButton(
+                "DIS · 仪表控制器\nMZMIX2024 · 仅写入速度解锁"
         );
         disSpeedButton.setEnabled(false);
         disSpeedButton.setOnClickListener(view -> confirmDisSpeedOta());
-        addAction(root, disSpeedButton, 10);
+        addOperation(advancedCard, disSpeedButton, 8);
 
-        disUnlockVoltageButton = createActionButton(
-                "MZMIX2024 写入显示解锁 + 未测试固件",
-                false
+        disUnlockVoltageButton = createOperationButton(
+                "DIS · 显示解锁\nMZMIX2024 · 未测试固件"
         );
         disUnlockVoltageButton.setEnabled(false);
         disUnlockVoltageButton.setOnClickListener(view -> confirmDisVoltageOta(false));
-        addAction(root, disUnlockVoltageButton, 10);
+        addOperation(advancedCard, disUnlockVoltageButton, 8);
 
-        disStockVoltageButton = createActionButton(
-                "MZMIX2024 写入原厂 + 未测试固件",
-                false
+        disStockVoltageButton = createOperationButton(
+                "DIS · 原厂基线\nMZMIX2024 · 未测试固件"
         );
         disStockVoltageButton.setEnabled(false);
         disStockVoltageButton.setOnClickListener(view -> confirmDisVoltageOta(true));
-        addAction(root, disStockVoltageButton, 6);
+        addOperation(advancedCard, disStockVoltageButton, 8);
 
-        disStockButton = createActionButton("恢复原厂固件", false);
-        disStockButton.setEnabled(false);
-        disStockButton.setOnClickListener(view -> confirmDisStockOta());
-        addAction(root, disStockButton, 6);
-
-        root.addView(createSectionLabel("推荐 TFT 固件"));
-
-        tftCustomButton = createActionButton("写入自定义动画 TFT 包", true);
+        tftCustomButton = createOperationButton(
+                "TFT · 彩屏仪表 · 改版\n自定义动画固件",
+                R.drawable.ic_display_tile
+        );
         tftCustomButton.setEnabled(false);
         tftCustomButton.setOnClickListener(view -> confirmTftOta(false));
-        addAction(root, tftCustomButton, 10);
-
-        tftStockButton = createActionButton("恢复原厂 TFT v341", false);
-        tftStockButton.setEnabled(false);
-        tftStockButton.setOnClickListener(view -> confirmTftOta(true));
-        addAction(root, tftStockButton, 6);
+        addOperation(advancedCard, tftCustomButton, 0);
 
         root.addView(createSectionLabel("自定义固件文件"));
+
+        LinearLayout customCard = new LinearLayout(this);
+        customCard.setOrientation(LinearLayout.VERTICAL);
+        customCard.setPadding(dp(12), dp(12), dp(12), dp(12));
+        customCard.setBackground(createCardBackground(
+                Color.rgb(13, 16, 22),
+                Color.rgb(39, 43, 54),
+                22
+        ));
+        root.addView(customCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
         customFirmwareInfo = new TextView(this);
         customFirmwareInfo.setText("尚未选择固件文件。");
         customFirmwareInfo.setTextColor(Color.rgb(145, 154, 169));
         customFirmwareInfo.setTextSize(12);
         customFirmwareInfo.setLineSpacing(dp(3), 1f);
-        customFirmwareInfo.setPadding(dp(4), 0, dp(4), dp(10));
-        root.addView(customFirmwareInfo);
+        customFirmwareInfo.setPadding(dp(6), dp(2), dp(6), dp(10));
+        customCard.addView(customFirmwareInfo);
 
         selectDisFirmwareButton = createActionButton("选择 DIS 固件文件", false);
         selectDisFirmwareButton.setEnabled(false);
         selectDisFirmwareButton.setOnClickListener(view -> chooseFirmwareFile(false));
-        addAction(root, selectDisFirmwareButton, 10);
+        addAction(customCard, selectDisFirmwareButton, 8);
 
         writeSelectedDisButton = createActionButton("写入所选 DIS 固件", true);
         writeSelectedDisButton.setEnabled(false);
         writeSelectedDisButton.setOnClickListener(view -> confirmSelectedFirmwareOta(false));
-        addAction(root, writeSelectedDisButton, 10);
+        addAction(customCard, writeSelectedDisButton, 8);
 
         selectTftFirmwareButton = createActionButton("选择 TFT 固件文件", false);
         selectTftFirmwareButton.setEnabled(false);
         selectTftFirmwareButton.setOnClickListener(view -> chooseFirmwareFile(true));
-        addAction(root, selectTftFirmwareButton, 10);
+        addAction(customCard, selectTftFirmwareButton, 8);
 
         writeSelectedTftButton = createActionButton("写入所选 TFT 固件", true);
         writeSelectedTftButton.setEnabled(false);
         writeSelectedTftButton.setOnClickListener(view -> confirmSelectedFirmwareOta(true));
-        addAction(root, writeSelectedTftButton, 10);
+        addAction(customCard, writeSelectedTftButton, 0);
 
         root.addView(createSectionLabel("连接管理"));
 
@@ -394,7 +630,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         });
         addAction(root, disconnectButton, 0);
 
-        root.addView(createSectionLabel("运行记录"));
+        View logAnchor = createSectionLabel("运行记录");
+        root.addView(logAnchor);
         reportView = new TextView(this);
         reportView.setText("READY");
         reportView.setTextIsSelectable(true);
@@ -403,7 +640,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         reportView.setTypeface(Typeface.MONOSPACE);
         reportView.setLineSpacing(dp(3), 1f);
         reportView.setPadding(dp(16), dp(16), dp(16), dp(16));
-        reportView.setMinHeight(dp(190));
+        reportView.setMinHeight(dp(140));
         reportView.setBackground(createCardBackground(
                 Color.rgb(8, 11, 16),
                 Color.rgb(38, 46, 58),
@@ -414,25 +651,221 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        TextView footer = new TextView(this);
-        footer.setText("九号调试  ·  DASHBOARD SERVICE");
-        footer.setTextColor(Color.rgb(91, 99, 114));
-        footer.setTextSize(10);
-        footer.setGravity(Gravity.CENTER);
-        footer.setLetterSpacing(0.08f);
-        footer.setPadding(0, dp(18), 0, 0);
-        root.addView(footer);
-        return scroll;
+        shell.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+        ));
+        shell.addView(createBottomNavigation(
+                scroll,
+                header,
+                operationAnchor
+        ));
+        return shell;
+    }
+
+    private TextView createHeaderIconButton(String text) {
+        TextView button = new TextView(this);
+        button.setText(text);
+        button.setTextColor(Color.rgb(214, 220, 230));
+        button.setTextSize(22);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(createCardBackground(
+                Color.rgb(18, 20, 26),
+                Color.rgb(43, 47, 58),
+                16
+        ));
+        return button;
+    }
+
+    private Button createOperationButton(String text) {
+        return createOperationButton(text, R.drawable.ic_board_tile);
+    }
+
+    private Button createOperationButton(String text, int iconResource) {
+        Button button = createActionButton(text, false);
+        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        button.setTextSize(14);
+        button.setLineSpacing(dp(4), 1f);
+        button.setPadding(dp(18), 0, dp(18), 0);
+        button.setCompoundDrawablesWithIntrinsicBounds(
+                iconResource,
+                0,
+                R.drawable.ic_chevron_right,
+                0
+        );
+        button.setCompoundDrawablePadding(dp(12));
+        button.setBackground(createOperationRowBackground());
+        return button;
+    }
+
+    private StateListDrawable createOperationRowBackground() {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(
+                new int[]{android.R.attr.state_pressed},
+                createButtonShape(Color.rgb(32, 36, 45), Color.TRANSPARENT)
+        );
+        states.addState(
+                new int[]{android.R.attr.state_focused},
+                createButtonShape(Color.rgb(34, 27, 32), Color.rgb(88, 49, 57))
+        );
+        states.addState(
+                new int[]{},
+                createButtonShape(Color.TRANSPARENT, Color.TRANSPARENT)
+        );
+        return states;
+    }
+
+    private void addOperation(
+            LinearLayout parent,
+            Button button,
+            int bottomMargin
+    ) {
+        if (parent.getChildCount() > 0
+                && parent.getChildAt(parent.getChildCount() - 1) instanceof Button) {
+            View divider = new View(this);
+            divider.setBackgroundColor(Color.rgb(35, 39, 49));
+            LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(1)
+            );
+            dividerParams.leftMargin = dp(16);
+            dividerParams.rightMargin = dp(16);
+            parent.addView(divider, dividerParams);
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(68)
+        );
+        params.bottomMargin = dp(bottomMargin);
+        parent.addView(button, params);
+    }
+
+    private void renderConnectionPill(boolean connected, boolean authenticated) {
+        if (connectionPillView == null) {
+            return;
+        }
+        connectionPillView.setText(
+                authenticated ? "已握手" : connected ? "已连接" : "未连接"
+        );
+        connectionPillView.setTextColor(connected
+                ? Color.rgb(238, 75, 88)
+                : Color.rgb(132, 142, 158));
+        connectionPillView.setBackground(createCardBackground(
+                connected
+                        ? Color.rgb(43, 24, 29)
+                        : Color.rgb(20, 23, 30),
+                connected
+                        ? Color.rgb(106, 53, 62)
+                        : Color.rgb(52, 57, 69),
+                18
+        ));
+    }
+
+    private LinearLayout createBottomNavigation(
+            ScrollView scroll,
+            View homeAnchor,
+            View operationAnchor
+    ) {
+        LinearLayout navigation = new LinearLayout(this);
+        navigation.setOrientation(LinearLayout.HORIZONTAL);
+        navigation.setGravity(Gravity.CENTER);
+        navigation.setPadding(dp(10), dp(8), dp(10), dp(8));
+        navigation.setBackground(createCardBackground(
+                Color.rgb(12, 14, 19),
+                Color.rgb(35, 39, 49),
+                0
+        ));
+
+        navHomeView = createNavigationItem("⌂\n首页");
+        navOperationView = createNavigationItem("▣\n操作");
+        navigation.addView(navHomeView, weightedNavigationParams());
+        navigation.addView(navOperationView, weightedNavigationParams());
+
+        navHomeView.setOnClickListener(view -> {
+            setActiveNavigation("home");
+            scroll.smoothScrollTo(0, 0);
+        });
+        navOperationView.setOnClickListener(view -> {
+            setActiveNavigation("operation");
+            scrollToSection(scroll, operationAnchor);
+        });
+        setActiveNavigation("operation");
+        return navigation;
+    }
+
+    private TextView createNavigationItem(String text) {
+        TextView item = new TextView(this);
+        item.setText(text);
+        item.setTextSize(12);
+        item.setGravity(Gravity.CENTER);
+        item.setLineSpacing(dp(3), 1f);
+        item.setPadding(dp(10), dp(8), dp(10), dp(8));
+        item.setMinHeight(dp(54));
+        return item;
+    }
+
+    private LinearLayout.LayoutParams weightedNavigationParams() {
+        return new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+        );
+    }
+
+    private void setActiveNavigation(String active) {
+        styleNavigationItem(navHomeView, "home".equals(active));
+        styleNavigationItem(navOperationView, "operation".equals(active));
+    }
+
+    private void styleNavigationItem(TextView item, boolean active) {
+        if (item == null) {
+            return;
+        }
+        item.setTextColor(active
+                ? Color.rgb(238, 75, 88)
+                : Color.rgb(132, 142, 158));
+        item.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        item.setBackground(createCardBackground(
+                active ? Color.rgb(35, 22, 26) : Color.TRANSPARENT,
+                active ? Color.rgb(88, 49, 57) : Color.TRANSPARENT,
+                14
+        ));
+    }
+
+    private void scrollToSection(ScrollView scroll, View section) {
+        if (section == null) {
+            return;
+        }
+        scroll.post(() -> scroll.smoothScrollTo(
+                0,
+                Math.max(0, section.getTop() - dp(8))
+        ));
+    }
+
+    private void showQuickMenuDialog(ScrollView scroll) {
+        new AlertDialog.Builder(this)
+                .setTitle("九号调试")
+                .setMessage(
+                        "DIS 与 TFT 仪表固件写入工具\n\n"
+                                + "请先完成车辆握手，再执行写入操作。"
+                )
+                .setPositiveButton("返回顶部", (dialog, which) -> {
+                    setActiveNavigation("home");
+                    scroll.smoothScrollTo(0, 0);
+                })
+                .setNegativeButton("关闭", null)
+                .show();
     }
 
     private TextView createSectionLabel(String text) {
         TextView label = new TextView(this);
         label.setText(text);
-        label.setTextColor(Color.rgb(238, 75, 88));
-        label.setTextSize(11);
+        label.setTextColor(Color.rgb(145, 154, 169));
+        label.setTextSize(12);
         label.setTypeface(Typeface.DEFAULT_BOLD);
-        label.setLetterSpacing(0.12f);
-        label.setPadding(dp(3), dp(20), 0, dp(9));
+        label.setLetterSpacing(0.04f);
+        label.setPadding(dp(3), dp(22), 0, dp(9));
         return label;
     }
 
@@ -472,6 +905,38 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         );
         params.bottomMargin = dp(bottomMargin);
         root.addView(button, params);
+    }
+
+    private void addTwoColumnActions(
+            LinearLayout parent,
+            Button left,
+            Button right,
+            int bottomMargin
+    ) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(52)
+        );
+        rowParams.bottomMargin = dp(bottomMargin);
+        parent.addView(row, rowParams);
+
+        LinearLayout.LayoutParams leftParams = new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                1f
+        );
+        leftParams.rightMargin = dp(5);
+        row.addView(left, leftParams);
+
+        LinearLayout.LayoutParams rightParams = new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                1f
+        );
+        rightParams.leftMargin = dp(5);
+        row.addView(right, rightParams);
     }
 
     private GradientDrawable createCardBackground(int fill, int stroke, int radiusDp) {
@@ -528,6 +993,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                         Color.rgb(55, 61, 75)
                 }
         ));
+        container.setBoxStrokeColor(Color.rgb(238, 75, 88));
         container.setBoxStrokeWidth(dp(1));
         container.setBoxStrokeWidthFocused(dp(2));
         container.setBoxCornerRadii(dp(16), dp(16), dp(16), dp(16));
@@ -704,14 +1170,20 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             firmwareDropdown.setText(selectedFirmware, false);
             firmwareDropdown.setEnabled(!otaInProgress);
         }
+        if (operationModelView != null) {
+            operationModelView.setText(
+                    "当前固件方案 · " + selectedFirmware
+                            + "\n以下操作用于恢复所选型号的原厂固件"
+            );
+        }
         if (disUnlockVoltageButton != null) {
             disUnlockVoltageButton.setText(
-                    "MZMIX2024 写入显示解锁 + " + profile
+                    "DIS · 显示解锁\nMZMIX2024 · " + profile
             );
         }
         if (disStockVoltageButton != null) {
             disStockVoltageButton.setText(
-                    "MZMIX2024 写入原厂 + " + profile
+                    "DIS · 原厂基线\nMZMIX2024 · " + profile
             );
         }
         if (reportView != null) {
@@ -874,6 +1346,16 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private void connect(ScanHit hit) {
         currentIdentity = null;
         selectedAddress = hit.device.getAddress();
+        if (deviceNameView != null) {
+            deviceNameView.setText(
+                    hit.advertisedName == null || hit.advertisedName.isEmpty()
+                            ? "Ninebot 车辆"
+                            : hit.advertisedName
+            );
+        }
+        if (deviceMetaView != null) {
+            deviceMetaView.setText("正在连接 " + selectedAddress);
+        }
         pairButton.setEnabled(false);
         cachedLoginButton.setEnabled(false);
         scanButton.setEnabled(false);
@@ -1304,6 +1786,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     }
 
     private void startDisOta(byte[] firmware, String kind) {
+        showOtaProgress(kind + ".bin", firmware.length);
         status("DIS OTA：" + kind + "，准备 IAP BEGIN…");
         reportView.append(
                 "\n[DIS OTA] firmware verified\n"
@@ -1324,15 +1807,24 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
 
             @Override
             public void onProgress(int percent, int packetIndex, int packetCount) {
-                runOnUiThread(() -> status(
-                        "DIS OTA " + percent + "%  ("
-                                + packetIndex + "/" + packetCount + ")"
-                ));
+                runOnUiThread(() -> {
+                    updateOtaProgress(
+                            "DIS OTA",
+                            percent,
+                            packetIndex,
+                            packetCount
+                    );
+                    status(
+                            "DIS OTA " + percent + "%  ("
+                                    + packetIndex + "/" + packetCount + ")"
+                    );
+                });
             }
         }).whenComplete((unused, error) -> runOnUiThread(() -> {
             if (error == null) {
                 otaInProgress = false;
                 updateConnectionUi(client.isAuthenticated());
+                finishOtaProgress(true, "完成 · IAP CRC 已通过");
                 status("DIS OTA 完成：IAP CRC 已通过。");
                 reportView.append("\n[DIS OTA] completed: " + kind);
             } else {
@@ -1351,6 +1843,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         String message = cause.getMessage() == null
                 ? cause.getClass().getSimpleName()
                 : cause.getMessage();
+        finishOtaProgress(false, "失败 · " + message);
         status("DIS OTA 失败：" + message);
         reportView.append("\n[DIS OTA] failed: " + message);
     }
@@ -1660,6 +2153,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     }
 
     private void startTftOta(byte[] firmware, String kind) {
+        showOtaProgress(kind + ".bin", firmware.length);
         status("TFT OTA：" + kind + "，准备 IAP BEGIN…");
         reportView.append(
                 "\n[TFT OTA] firmware verified\n"
@@ -1679,15 +2173,24 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
 
             @Override
             public void onProgress(int percent, int packetIndex, int packetCount) {
-                runOnUiThread(() -> status(
-                        "TFT OTA " + percent + "%  ("
-                                + packetIndex + "/" + packetCount + ")"
-                ));
+                runOnUiThread(() -> {
+                    updateOtaProgress(
+                            "TFT OTA",
+                            percent,
+                            packetIndex,
+                            packetCount
+                    );
+                    status(
+                            "TFT OTA " + percent + "%  ("
+                                    + packetIndex + "/" + packetCount + ")"
+                    );
+                });
             }
         }).whenComplete((unused, error) -> runOnUiThread(() -> {
             if (error == null) {
                 otaInProgress = false;
                 updateConnectionUi(client.isAuthenticated());
+                finishOtaProgress(true, "完成 · IAP RESET 已发送");
                 status("TFT OTA 完成，IAP RESET 已发送。");
                 reportView.append("\n[TFT OTA] completed: " + kind);
             } else {
@@ -1706,6 +2209,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         String message = cause.getMessage() == null
                 ? cause.getClass().getSimpleName()
                 : cause.getMessage();
+        finishOtaProgress(false, "失败 · " + message);
         status("TFT OTA 失败：" + message);
         reportView.append("\n[TFT OTA] failed: " + message);
     }
@@ -1805,6 +2309,36 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     }
 
     private void updateConnectionUi(boolean connected) {
+        boolean authenticated = connected && client.isAuthenticated();
+        renderConnectionPill(connected, authenticated);
+        if (statusDotView != null) {
+            statusDotView.setTextColor(connected
+                    ? Color.rgb(238, 75, 88)
+                    : Color.rgb(91, 99, 114));
+        }
+        if (operationStateView != null && !otaInProgress) {
+            operationStateView.setText(authenticated
+                    ? "可操作 · 已握手"
+                    : connected
+                    ? "已连接 · 等待握手"
+                    : "等待连接车辆");
+        }
+        if (deviceNameView != null
+                && ("等待选择车辆".contentEquals(deviceNameView.getText())
+                || !connected)) {
+            deviceNameView.setText(connected ? "Ninebot 车辆" : "等待选择车辆");
+        }
+        if (deviceMetaView != null) {
+            if (authenticated) {
+                deviceMetaView.setText(
+                        "SN " + client.maskedSerial() + " · BLE 已认证"
+                );
+            } else if (connected) {
+                deviceMetaView.setText("BLE 已连接 · 正在读取车辆身份");
+            } else {
+                deviceMetaView.setText("扫描后显示车辆信息");
+            }
+        }
         boolean canScan = !connected
                 && !otaInProgress
                 && !lightCommandInProgress
@@ -1872,7 +2406,54 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     }
 
     private void status(String message) {
-        statusView.setText(message);
+        if (operationStateView != null) {
+            operationStateView.setText(message);
+        }
+    }
+
+    private void showOtaProgress(String fileName, int fileSize) {
+        if (progressGroup == null) {
+            return;
+        }
+        progressGroup.setVisibility(View.VISIBLE);
+        progressFileNameView.setText(
+                fileName + " · " + String.format(Locale.US, "%,d", fileSize) + " B"
+        );
+        progressPercentView.setText("0%");
+        progressBar.setProgress(0);
+        progressDetailView.setText("固件已校验，准备写入");
+        progressDetailView.setTextColor(Color.rgb(122, 132, 148));
+    }
+
+    private void updateOtaProgress(
+            String channel,
+            int percent,
+            int packetIndex,
+            int packetCount
+    ) {
+        if (progressGroup == null || progressGroup.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        int bounded = Math.max(0, Math.min(100, percent));
+        progressBar.setProgress(bounded);
+        progressPercentView.setText(bounded + "%");
+        progressDetailView.setText(
+                channel + " · " + packetIndex + " / " + packetCount + " 块"
+        );
+    }
+
+    private void finishOtaProgress(boolean success, String detail) {
+        if (progressGroup == null || progressGroup.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        progressBar.setProgress(success ? 100 : progressBar.getProgress());
+        progressPercentView.setText(
+                success ? "100%" : progressBar.getProgress() + "%"
+        );
+        progressDetailView.setText(detail);
+        progressDetailView.setTextColor(success
+                ? Color.rgb(190, 198, 210)
+                : Color.rgb(238, 75, 88));
     }
 
     private boolean hasPermissions() {
