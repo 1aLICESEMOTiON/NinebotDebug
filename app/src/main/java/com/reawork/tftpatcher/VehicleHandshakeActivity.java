@@ -64,6 +64,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private static final String FIRMWARE_MZ3_30 = "MZ3 30";
     private static final String FIRMWARE_MMAX2_110P = "Mmax2 110P";
     private static final String FIRMWARE_MZMIX25 = "MZ MIX 25";
+    private static final String FIRMWARE_F2Z_110MAX = "F2z 110 MAX";
     private static final String DIS_STOCK_ASSET =
             "DIS_WMDLB25FKA0960_v601_blueEncrypt.bin";
     private static final String DIS_STOCK_SHA256 =
@@ -121,6 +122,20 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private static final String TFT_STOCK_SHA256 =
             "6610f143cc2c11b0ede7815db923e775f0751aea42653995b7eb063c02583bfa";
     private static final int TFT_ENCRYPTED_SIZE = 1791280;
+    private static final String F2Z_110MAX_TFT_ASSET =
+            "F2Z_110MAX_TFT_v342.bin";
+    private static final String F2Z_110MAX_TFT_SHA256 =
+            "65973f1858607d63f0a0f2e98580fcb1f835e1afc5280c5bcfcae788775acfc1";
+    private static final int F2Z_110MAX_TFT_ENCRYPTED_SIZE = 1791552;
+    private static final String F2Z_110MAX_DIS_STOCK_ASSET =
+            "F2Z_DIS_v865_stock.bin";
+    private static final String F2Z_110MAX_DIS_STOCK_SHA256 =
+            "67550fb0783ce6d202b0437d656d4a0c5049b34d567785166303061c66bea9d4";
+    private static final String F2Z_110MAX_DIS_RESCUE_ASSET =
+            "F2Z_DIS_v865_rescue.bin";
+    private static final String F2Z_110MAX_DIS_RESCUE_SHA256 =
+            "3737f0a709b95820035c4f44ec458784eaab8545e5068dded0aa653a5baf72c9";
+    private static final int F2Z_110MAX_DIS_ENCRYPTED_SIZE = 412840;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable finishScanRunnable = this::finishScan;
@@ -137,6 +152,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private PopupWindow firmwarePopup;
     private Button disStockButton;
     private Button disSpeedButton;
+    private Button disF2zRescueButton;
     private TextView thirdPartyNoticeView;
     private Button disUnlockVoltageButton;
     private Button disStockVoltageButton;
@@ -586,6 +602,14 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         disSpeedButton.setEnabled(false);
         disSpeedButton.setOnClickListener(view -> confirmDisSpeedOta());
         addOperation(advancedCard, disSpeedButton, 8);
+
+        disF2zRescueButton = createOperationButton(
+                "DIS · F2Z 110 MAX\nMZ2024 兼容救砖固件"
+        );
+        disF2zRescueButton.setEnabled(false);
+        disF2zRescueButton.setVisibility(View.GONE);
+        disF2zRescueButton.setOnClickListener(view -> confirmF2zRescueOta());
+        addOperation(advancedCard, disF2zRescueButton, 8);
 
         thirdPartyNoticeView = new TextView(this);
         thirdPartyNoticeView.setText("第三方用户上传固件");
@@ -1125,7 +1149,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 FIRMWARE_MZMIX_V2,
                 FIRMWARE_MZ3_30,
                 FIRMWARE_MMAX2_110P,
-                FIRMWARE_MZMIX25
+                FIRMWARE_MZMIX25,
+                FIRMWARE_F2Z_110MAX
         };
         for (String profile : profiles) {
             boolean selected = profile.equals(selectedFirmware);
@@ -1229,6 +1254,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
 
     private void updateFirmwareSelector() {
         boolean voltageVariant = isMzMixProfile();
+        boolean hasDis = hasDisFirmwareForSelection();
         boolean v2 = FIRMWARE_MZMIX_V2.equals(selectedFirmware);
         String profile = v2 ? "未测试固件" : "时间电压 V1";
         String operationProfile = operationProfileLabel();
@@ -1246,14 +1272,28 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             );
         }
         if (disSpeedButton != null) {
-            disSpeedButton.setText(
-                    "DIS · " + operationProfile + "\n仅写入速度解锁"
+            disSpeedButton.setVisibility(
+                    isF2zProfile() ? View.GONE : View.VISIBLE
+            );
+            disSpeedButton.setText(hasDis
+                    ? "DIS · " + operationProfile + "\n仅写入速度解锁"
+                    : "DIS · 仪表控制器\n暂无固件");
+        }
+        if (disF2zRescueButton != null) {
+            disF2zRescueButton.setVisibility(
+                    isF2zProfile() ? View.VISIBLE : View.GONE
+            );
+            disF2zRescueButton.setEnabled(
+                    isF2zProfile()
+                            && client.isAuthenticated()
+                            && !otaInProgress
+                            && !lightCommandInProgress
             );
         }
         if (disStockButton != null) {
-            disStockButton.setText(
-                    "DIS · " + operationProfile + "\n恢复原厂固件"
-            );
+            disStockButton.setText(hasDis
+                    ? "DIS · " + operationProfile + "\n恢复原厂固件"
+                    : "DIS · 仪表控制器\n暂无固件");
         }
         if (thirdPartyNoticeView != null) {
             thirdPartyNoticeView.setVisibility(
@@ -1263,7 +1303,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         boolean hasTft = hasTftFirmwareForSelection();
         if (tftStockButton != null) {
             tftStockButton.setText(hasTft
-                    ? "TFT · 彩屏仪表\n恢复原厂固件 · v341"
+                    ? isF2zProfile()
+                    ? "TFT · 彩屏仪表\n写入临时固件 · v342"
+                    : "TFT · 彩屏仪表\n恢复原厂固件 · v341"
                     : "TFT · 彩屏仪表\n暂无固件");
         }
         boolean tftActionsEnabled = hasTft
@@ -1309,6 +1351,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         if (isMz3Profile()) {
             return "MZ3 30";
         }
+        if (isF2zProfile()) {
+            return "F2z 110 MAX v865";
+        }
         return "MZMIX2024";
     }
 
@@ -1321,6 +1366,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         }
         if (isMzMix25Profile()) {
             return MZMIX25_STOCK_ASSET;
+        }
+        if (isF2zProfile()) {
+            return F2Z_110MAX_DIS_STOCK_ASSET;
         }
         if (isMzMixProfile()) {
             return DIS_STOCK_ASSET;
@@ -1337,6 +1385,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         }
         if (isMzMix25Profile()) {
             return MZMIX25_STOCK_SHA256;
+        }
+        if (isF2zProfile()) {
+            return F2Z_110MAX_DIS_STOCK_SHA256;
         }
         if (isMzMixProfile()) {
             return DIS_STOCK_SHA256;
@@ -1385,6 +1436,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         }
         if (isMzMix25Profile()) {
             return MZMIX25_ENCRYPTED_SIZE;
+        }
+        if (isF2zProfile()) {
+            return F2Z_110MAX_DIS_ENCRYPTED_SIZE;
         }
         if (isMzMixProfile()) {
             return DIS_ENCRYPTED_SIZE;
@@ -1437,12 +1491,50 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         return FIRMWARE_MZMIX25.equals(selectedFirmware);
     }
 
+    private boolean isF2zProfile() {
+        return FIRMWARE_F2Z_110MAX.equals(selectedFirmware);
+    }
+
     private boolean isThirdPartySpeedProfile() {
         return isMmax2Profile() || isMzMix25Profile();
     }
 
     private boolean hasTftFirmwareForSelection() {
-        return isMzMixProfile();
+        return isMzMixProfile() || isF2zProfile();
+    }
+
+    private boolean hasDisFirmwareForSelection() {
+        return true;
+    }
+
+    private String tftAssetForSelection() {
+        if (isF2zProfile()) {
+            return F2Z_110MAX_TFT_ASSET;
+        }
+        if (isMzMixProfile()) {
+            return TFT_STOCK_ASSET;
+        }
+        throw new IllegalStateException("当前固件型号暂无 TFT 固件：" + selectedFirmware);
+    }
+
+    private String tftSha256ForSelection() {
+        if (isF2zProfile()) {
+            return F2Z_110MAX_TFT_SHA256;
+        }
+        if (isMzMixProfile()) {
+            return TFT_STOCK_SHA256;
+        }
+        throw new IllegalStateException("当前固件型号暂无 TFT 固件：" + selectedFirmware);
+    }
+
+    private int tftEncryptedSizeForSelection() {
+        if (isF2zProfile()) {
+            return F2Z_110MAX_TFT_ENCRYPTED_SIZE;
+        }
+        if (isMzMixProfile()) {
+            return TFT_ENCRYPTED_SIZE;
+        }
+        throw new IllegalStateException("当前固件型号暂无 TFT 固件：" + selectedFirmware);
     }
 
     private void startScan() {
@@ -1595,6 +1687,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             targetProfile = FIRMWARE_MZMIX25;
         } else if ("1RDA".equals(code) || "1RDF".equals(code)) {
             targetProfile = FIRMWARE_MMAX2_110P;
+        } else if ("0KDK".equals(code)) {
+            targetProfile = FIRMWARE_F2Z_110MAX;
         }
         if (targetProfile != null && !targetProfile.equals(selectedFirmware)) {
             selectedFirmware = targetProfile;
@@ -1774,6 +1868,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             switch (value) {
                 case "6610f143cc2c11b0ede7815db923e775f0751aea42653995b7eb063c02583bfa":
                     return "TFT 原厂 v341";
+                case "65973f1858607d63f0a0f2e98580fcb1f835e1afc5280c5bcfcae788775acfc1":
+                    return "F2z 110 MAX TFT v342";
                 default:
                     return null;
             }
@@ -1865,6 +1961,10 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     }
 
     private void confirmDisStockOta() {
+        if (!hasDisFirmwareForSelection()) {
+            status("当前固件型号暂无 DIS 固件。");
+            return;
+        }
         if (!client.isAuthenticated()) {
             status("车辆尚未完成 Encryption2 认证。");
             return;
@@ -1889,7 +1989,47 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 .show();
     }
 
+    private void confirmF2zRescueOta() {
+        if (!isF2zProfile()) {
+            status("F2Z救砖固件仅用于 F2z 110 MAX。");
+            return;
+        }
+        if (!client.isAuthenticated()) {
+            status("车辆尚未完成 Encryption2 认证。");
+            return;
+        }
+        if (otaInProgress) {
+            status("已有固件操作正在执行。");
+            return;
+        }
+        String message = "目标：DIS 板 0x01\n\n"
+                + "仅用于 F2Z 被 MZ2024 DIS 引导层拒绝 raw F2ZVCU 的情况。\n"
+                + "救砖包外层为 RAW MZMIXVC1，内部 F2Z v865 载荷保持不变。\n\n"
+                + "写入期间保持车辆上电，不要锁车或断开蓝牙。";
+        new AlertDialog.Builder(this)
+                .setTitle("确认写入 F2Z救砖固件")
+                .setMessage(message)
+                .setPositiveButton(
+                        "继续",
+                        (dialog, which) -> showFinalFirmwareConfirmation(
+                                "DIS 板 0x01",
+                                () -> loadAndStartDisOta(
+                                        F2Z_110MAX_DIS_RESCUE_ASSET,
+                                        F2Z_110MAX_DIS_RESCUE_SHA256,
+                                        "F2Z救砖固件",
+                                        F2Z_110MAX_DIS_ENCRYPTED_SIZE
+                                )
+                        )
+                )
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void confirmDisSpeedOta() {
+        if (!hasDisFirmwareForSelection()) {
+            status("当前固件型号暂无 DIS 固件。");
+            return;
+        }
         if (!client.isAuthenticated()) {
             status("车辆尚未完成 Encryption2 认证。");
             return;
@@ -2340,10 +2480,10 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
 
     private void executeTftOta() {
         executeTftOta(
-                TFT_STOCK_ASSET,
-                TFT_STOCK_SHA256,
-                "TFT 原厂固件",
-                TFT_ENCRYPTED_SIZE
+                tftAssetForSelection(),
+                tftSha256ForSelection(),
+                isF2zProfile() ? "F2z TFT v342 临时固件" : "TFT 原厂固件",
+                tftEncryptedSizeForSelection()
         );
     }
 
@@ -2562,10 +2702,26 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         firmwareSelector.setEnabled(!otaInProgress && !lightCommandInProgress);
         firmwareDropdown.setEnabled(!otaInProgress && !lightCommandInProgress);
         disStockButton.setEnabled(
-                connected && client.isAuthenticated() && !otaInProgress && !lightCommandInProgress
+                connected
+                        && client.isAuthenticated()
+                        && hasDisFirmwareForSelection()
+                        && !otaInProgress
+                        && !lightCommandInProgress
         );
         disSpeedButton.setEnabled(
-                connected && client.isAuthenticated() && !otaInProgress && !lightCommandInProgress
+                connected
+                        && client.isAuthenticated()
+                        && hasDisFirmwareForSelection()
+                        && !isF2zProfile()
+                        && !otaInProgress
+                        && !lightCommandInProgress
+        );
+        disF2zRescueButton.setEnabled(
+                connected
+                        && client.isAuthenticated()
+                        && isF2zProfile()
+                        && !otaInProgress
+                        && !lightCommandInProgress
         );
         disUnlockVoltageButton.setEnabled(
                 connected && client.isAuthenticated() && !otaInProgress && !lightCommandInProgress
@@ -2605,6 +2761,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             pairButton.setEnabled(false);
             disStockButton.setEnabled(false);
             disSpeedButton.setEnabled(false);
+            disF2zRescueButton.setEnabled(false);
             disUnlockVoltageButton.setEnabled(false);
             disStockVoltageButton.setEnabled(false);
             tftStockButton.setEnabled(false);

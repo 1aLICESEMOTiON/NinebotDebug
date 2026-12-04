@@ -20,6 +20,9 @@ MMAX2_110P_speed.bin
 MZMIX25_stock.bin
 MZMIX25_speed.bin
 TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin
+F2Z_110MAX_TFT_v342.bin
+F2Z_DIS_v865_stock.bin
+F2Z_DIS_v865_rescue.bin
 ```
 
 Time-voltage variants:
@@ -61,7 +64,20 @@ The SHA-256 constants used by the application are defined in
 
 C0023C8FBDDC0AD9CC258203511BECC8228633ADF437F8A322C0B1369BC519BC
   MZMIX25_speed.bin
+
+65973F1858607D63F0A0F2E98580FCB1F835E1AFC5280C5BCFCAE788775ACFC1
+  F2Z_110MAX_TFT_v342.bin
+
+67550FB0783CE6D202B0437D656D4A0C5049B34D567785166303061C66BEA9D4
+  F2Z_DIS_v865_stock.bin
+
+3737F0A709B95820035C4F44EC458784EAAB8545E5068DDED0AA653A5BAF72C9
+  F2Z_DIS_v865_rescue.bin
 ```
+
+`F2Z_DIS_v865_stock.bin` keeps the original `RAW F2ZVCU` container and is used
+by “恢复原厂固件”. `F2Z_DIS_v865_rescue.bin` contains the same F2z v865
+payload but uses the MZ2024 `RAW MZMIXVC1` container for cross-flash recovery.
 
 Custom firmware does not need to be copied into this directory. The application
 also supports Android's system document picker. Recommended-firmware buttons
