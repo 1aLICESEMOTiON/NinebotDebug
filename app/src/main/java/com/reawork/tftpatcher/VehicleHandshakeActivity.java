@@ -24,6 +24,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.view.Gravity;
@@ -135,6 +136,10 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             "F2Z_DIS_v865_rescue.bin";
     private static final String F2Z_110MAX_DIS_RESCUE_SHA256 =
             "3737f0a709b95820035c4f44ec458784eaab8545e5068dded0aa653a5baf72c9";
+    private static final String F2Z_110MAX_DIS_SPEED_ASSET =
+            "F2Z_DIS_v865_25.bin";
+    private static final String F2Z_110MAX_DIS_SPEED_SHA256 =
+            "8ada27246f41818f41cc9333c0eff4798119b578fa7abb0e6c61165f21861672";
     private static final int F2Z_110MAX_DIS_ENCRYPTED_SIZE = 412840;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -184,6 +189,10 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private boolean pairingInProgress;
     private boolean otaInProgress;
     private boolean lightCommandInProgress;
+    private long otaProgressStartedAtMs;
+    private long otaProgressLastAtMs;
+    private int otaProgressLastPacket;
+    private double otaSmoothedMsPerPacket;
     private int lastHandleLightColor = 0xFFFF40A0;
     private byte[] selectedDisFirmware;
     private byte[] selectedTftFirmware;
@@ -1272,9 +1281,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             );
         }
         if (disSpeedButton != null) {
-            disSpeedButton.setVisibility(
-                    isF2zProfile() ? View.GONE : View.VISIBLE
-            );
+            disSpeedButton.setVisibility(View.VISIBLE);
             disSpeedButton.setText(hasDis
                     ? "DIS · " + operationProfile + "\n仅写入速度解锁"
                     : "DIS · 仪表控制器\n暂无固件");
@@ -1405,6 +1412,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         if (isMzMix25Profile()) {
             return MZMIX25_SPEED_ASSET;
         }
+        if (isF2zProfile()) {
+            return F2Z_110MAX_DIS_SPEED_ASSET;
+        }
         if (isMzMixProfile()) {
             return DIS_SPEED_ASSET;
         }
@@ -1420,6 +1430,9 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         }
         if (isMzMix25Profile()) {
             return MZMIX25_SPEED_SHA256;
+        }
+        if (isF2zProfile()) {
+            return F2Z_110MAX_DIS_SPEED_SHA256;
         }
         if (isMzMixProfile()) {
             return DIS_SPEED_SHA256;
@@ -2790,7 +2803,11 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         );
         progressPercentView.setText("0%");
         progressBar.setProgress(0);
-        progressDetailView.setText("固件已校验，准备写入");
+        otaProgressStartedAtMs = SystemClock.elapsedRealtime();
+        otaProgressLastAtMs = 0;
+        otaProgressLastPacket = 0;
+        otaSmoothedMsPerPacket = 0;
+        progressDetailView.setText("固件已校验，准备写入 · 剩余时间计算中");
         progressDetailView.setTextColor(Color.rgb(122, 132, 148));
     }
 
@@ -2807,8 +2824,69 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         progressBar.setProgress(bounded);
         progressPercentView.setText(bounded + "%");
         progressDetailView.setText(
-                channel + " · " + packetIndex + " / " + packetCount + " 块"
+                channel + " · " + packetIndex + " / " + packetCount
+                        + " 块 · " + updateOtaRemainingTime(packetIndex, packetCount)
         );
+    }
+
+    private String updateOtaRemainingTime(int packetIndex, int packetCount) {
+        long now = SystemClock.elapsedRealtime();
+        if (packetCount <= 0 || packetIndex >= packetCount) {
+            otaProgressLastAtMs = now;
+            otaProgressLastPacket = packetIndex;
+            return "预计剩余 00:00";
+        }
+
+        if (otaProgressLastAtMs > 0
+                && packetIndex > otaProgressLastPacket) {
+            int completedDelta = packetIndex - otaProgressLastPacket;
+            long elapsedDelta = now - otaProgressLastAtMs;
+            if (elapsedDelta > 0 && completedDelta > 0) {
+                double sampleMsPerPacket =
+                        elapsedDelta / (double) completedDelta;
+                otaSmoothedMsPerPacket = otaSmoothedMsPerPacket <= 0
+                        ? sampleMsPerPacket
+                        : otaSmoothedMsPerPacket * 0.82
+                                + sampleMsPerPacket * 0.18;
+            }
+        }
+
+        otaProgressLastAtMs = now;
+        otaProgressLastPacket = packetIndex;
+
+        double msPerPacket = otaSmoothedMsPerPacket;
+        if (msPerPacket <= 0 && packetIndex >= 3) {
+            long totalElapsed = now - otaProgressStartedAtMs;
+            if (totalElapsed > 0) {
+                msPerPacket = totalElapsed / (double) packetIndex;
+            }
+        }
+        if (msPerPacket <= 0) {
+            return "预计剩余 计算中";
+        }
+
+        long remainingMs = Math.max(
+                0L,
+                Math.round(msPerPacket * (packetCount - packetIndex))
+        );
+        return "预计剩余 " + formatRemainingTime(remainingMs);
+    }
+
+    private String formatRemainingTime(long remainingMs) {
+        long totalSeconds = Math.max(1L, (remainingMs + 999L) / 1000L);
+        long hours = totalSeconds / 3600L;
+        long minutes = totalSeconds % 3600L / 60L;
+        long seconds = totalSeconds % 60L;
+        if (hours > 0) {
+            return String.format(
+                    Locale.US,
+                    "%d:%02d:%02d",
+                    hours,
+                    minutes,
+                    seconds
+            );
+        }
+        return String.format(Locale.US, "%02d:%02d", minutes, seconds);
     }
 
     private void finishOtaProgress(boolean success, String detail) {
