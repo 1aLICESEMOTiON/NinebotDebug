@@ -1285,6 +1285,12 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             disSpeedButton.setText(hasDis
                     ? "DIS · " + operationProfile + "\n仅写入速度解锁"
                     : "DIS · 仪表控制器\n暂无固件");
+            disSpeedButton.setEnabled(
+                    client.isAuthenticated()
+                            && hasDis
+                            && !otaInProgress
+                            && !lightCommandInProgress
+            );
         }
         if (disF2zRescueButton != null) {
             disF2zRescueButton.setVisibility(
@@ -2725,7 +2731,6 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 connected
                         && client.isAuthenticated()
                         && hasDisFirmwareForSelection()
-                        && !isF2zProfile()
                         && !otaInProgress
                         && !lightCommandInProgress
         );

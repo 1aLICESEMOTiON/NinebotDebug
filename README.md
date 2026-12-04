@@ -50,8 +50,8 @@ app/src/main/java/com/reawork/tftpatcher/VehicleModelCatalog.java
 ## 当前版本
 
 ```text
-versionCode 51
-versionName 2.7.1
+versionCode 52
+versionName 2.7.1.a
 ```
 
 2.6.6 起，推荐 DIS 固件包含：
