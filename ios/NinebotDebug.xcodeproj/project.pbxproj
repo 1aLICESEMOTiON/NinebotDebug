@@ -8,24 +8,26 @@
 		A10000000000000000000001 /* NinebotDebugApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* NinebotDebugApp.swift */; };
 		A10000000000000000000002 /* BluetoothManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* BluetoothManager.swift */; };
 		A10000000000000000000003 /* DeviceListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* DeviceListView.swift */; };
+		A10000000000000000000004 /* NinebotEncryption2.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* NinebotEncryption2.swift */; };
 
 		A20000000000000000000001 /* NinebotDebugApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NinebotDebugApp.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* BluetoothManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothManager.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* DeviceListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceListView.swift; sourceTree = "<group>"; };
 		A20000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000000000000000000005 /* NinebotDebug.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NinebotDebug.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000006 /* NinebotEncryption2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NinebotEncryption2.swift; sourceTree = "<group>"; };
 
 		A30000000000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 
 		A40000000000000000000001 = {isa = PBXGroup; children = (A40000000000000000000002 /* ios */, A20000000000000000000005 /* NinebotDebug.app */, ); sourceTree = "<group>"; };
 		A40000000000000000000002 /* ios */ = {isa = PBXGroup; children = (A40000000000000000000003 /* NinebotDebug */, ); name = ios; sourceTree = "<group>"; };
-		A40000000000000000000003 /* NinebotDebug */ = {isa = PBXGroup; children = (A20000000000000000000001, A20000000000000000000002, A20000000000000000000003, A20000000000000000000004, ); path = NinebotDebug; sourceTree = "<group>"; };
+		A40000000000000000000003 /* NinebotDebug */ = {isa = PBXGroup; children = (A20000000000000000000001, A20000000000000000000002, A20000000000000000000003, A20000000000000000000004, A20000000000000000000006, ); path = NinebotDebug; sourceTree = "<group>"; };
 
 		A50000000000000000000001 /* NinebotDebug */ = {isa = PBXNativeTarget; buildConfigurationList = A60000000000000000000001; buildPhases = (A30000000000000000000001 /* Frameworks */, A70000000000000000000001 /* Sources */, ); buildRules = (); dependencies = (); name = NinebotDebug; productName = NinebotDebug; productReference = A20000000000000000000005 /* NinebotDebug.app */; productType = "com.apple.product-type.application"; };
 
-		A50000000000000000000002 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600;}; buildConfigurationList = A60000000000000000000002; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = A40000000000000000000001; productRefGroup = A40000000000000000000001; projectDirPath = ""; projectRoot = ""; targets = (A50000000000000000000001, ); };
+		A50000000000000000000002 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsIn parallel = 1; LastUpgradeCheck = 1600;}; buildConfigurationList = A60000000000000000000002; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = A40000000000000000000001; productRefGroup = A40000000000000000000001; projectDirPath = ""; projectRoot = ""; targets = (A50000000000000000000001, ); };
 
-		A70000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001, A10000000000000000000002, A10000000000000000000003, ); runOnlyForDeploymentPostprocessing = 0; };
+		A70000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001, A10000000000000000000002, A10000000000000000000003, A10000000000000000000004, ); runOnlyForDeploymentPostprocessing = 0; };
 
 		A80000000000000000000001 /* Project Debug */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 15.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Debug; };
 		A80000000000000000000002 /* Project Release */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 15.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Release; };
